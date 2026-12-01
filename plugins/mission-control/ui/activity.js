@@ -3,7 +3,8 @@ import { esc, formatClock, icon } from "./components/icons.js";
 const activeStatuses = new Set(["running", "pending", "waiting"]);
 const kinds = new Set(["user", "assistant", "reasoning", "tool", "plan", "request", "notice"]);
 
-export function renderActivityEntry(entry) {
+// `wasOpen` is the fold state of the entry this one replaces, when that entry could fold.
+export function renderActivityEntry(entry, wasOpen) {
   const kind = kinds.has(entry.kind) ? entry.kind : "notice";
   const active = activeStatuses.has(entry.status);
   const failed = entry.status === "failed";
@@ -22,7 +23,7 @@ export function renderActivityEntry(entry) {
   const foldable = kind === "reasoning" || kind === "tool";
   return `<article class="mc-live-entry mc-live-${kind}${active ? " is-active" : ""}${failed ? " is-failed" : ""}" data-activity-id="${esc(entry.id)}">${
     foldable
-      ? `<details${active ? " open" : ""}><summary class="mc-live-entry-head">${heading}</summary>${body}</details>`
+      ? `<details${(wasOpen ?? active) ? " open" : ""}><summary class="mc-live-entry-head">${heading}</summary>${body}</details>`
       : `<div class="mc-live-entry-head">${heading}</div>${body}`
   }</article>`;
 }
@@ -51,12 +52,12 @@ export function updateActivityFeed(main, snapshot, { follow = false } = {}) {
     const key = JSON.stringify(entry);
     if (!node || node.dataset.content !== key) {
       const template = document.createElement("template");
-      template.innerHTML = renderActivityEntry(entry);
+      // An item can change kind in place (Claude re-emits a pre-tool thinking block as a reply),
+      // so only the renderer knows whether the replacement still folds.
+      template.innerHTML = renderActivityEntry(entry, node?.querySelector("details")?.open);
       const replacement = template.content.firstElementChild;
       replacement.dataset.content = key;
       const restoreFocus = node?.contains(document.activeElement);
-      const oldDetails = node?.querySelector("details");
-      if (oldDetails) replacement.querySelector("details").open = oldDetails.open;
       if (node) {
         if (cursor === node) cursor = replacement;
         node.replaceWith(replacement);

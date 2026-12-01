@@ -88,6 +88,30 @@ NodeTest.test("live activity preserves multiline output and escapes provider tex
 });
 
 NodeTest.test(
+  "a live activity item that changes kind in place renders as its new kind",
+  async () => {
+    const { renderActivityEntry } = await import("./ui/activity.js");
+    const entry = {
+      id: "msg:thinking:1",
+      label: "Thinking",
+      body: "I'll run the tests next.",
+      time: "2026-11-30T23:08:07Z",
+      status: "completed",
+    };
+    // A fold the reader opened survives an update, and a closed one stays closed while it runs.
+    NodeAssert.match(renderActivityEntry({ ...entry, kind: "reasoning" }, true), /<details open>/);
+    NodeAssert.doesNotMatch(
+      renderActivityEntry({ ...entry, kind: "reasoning", status: "running" }, false),
+      /<details open>/,
+    );
+    // Claude streams a second thinking block as reasoning, then re-emits it as the reply it is.
+    const reply = renderActivityEntry({ ...entry, kind: "assistant", label: "Assistant" }, true);
+    NodeAssert.match(reply, /mc-live-assistant/);
+    NodeAssert.doesNotMatch(reply, /<details/);
+  },
+);
+
+NodeTest.test(
   "overview keeps active threads prominent and folds settled and team threads into an expandable shelf",
   () => {
     const snap = {

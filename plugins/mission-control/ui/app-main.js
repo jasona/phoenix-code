@@ -1031,9 +1031,10 @@ async function selectThread(threadId, opts = {}) {
   const openConversation = opts.openConversation && window.phoenix.ui.nativeThreadDialog;
   if (window.innerWidth < 1100 && !openConversation) state.inspectorOpen = true;
 
+  // Opening the thread never waits on the inspector, so a render fault there cannot block it.
+  if (openConversation) handleOpenFull(threadId);
   renderActiveView();
   renderInspector(true);
-  if (openConversation) handleOpenFull(threadId);
   await loadThreadDetail(threadId, true);
   if (opts.focusComposer && !openConversation && state.selectedThreadId === threadId) {
     setTimeout(() => $("mc-composer-input")?.focus(), 40);
